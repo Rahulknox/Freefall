@@ -115,7 +115,17 @@ def _perm_checks_windows() -> list[tuple[str, str, str]]:
         elevated = bool(ctypes.windll.shell32.IsUserAnAdmin())
     except Exception:
         elevated = False
-    rows.append(("Screen capture", "ok", "capture (no permission prompt on Windows)"))
+    try:
+        import mss
+
+        # The backend needs mss.MSS, but doctor must not open a capture session.
+        available = callable(getattr(mss, "MSS", None))
+    except Exception:
+        available = False
+    if available:
+        rows.append(("Screen capture", "ok", "mss available (no permission prompt on Windows)"))
+    else:
+        rows.append(("Screen capture", "MISSING", "mss unavailable"))
     rows.append(
         (
             "Input injection",
@@ -404,6 +414,11 @@ def doctor_fixes(
     is always a fix, never "All good"."""
     fixes: list[str] = []
     for name, status, _why in perms:
+        if name == "Screen capture" and status == "MISSING":
+            fixes.append(
+                "Windows screen capture needs mss. Reinstall Freefall's dependencies in this Python environment."
+            )
+            continue
         if name == "Microphone":
             if status == "DENIED":
                 fixes.append(
