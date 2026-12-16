@@ -33,6 +33,7 @@ pub mod display;
 pub mod input;
 pub mod keysyms;
 pub mod monitor;
+pub mod open;
 pub mod pixels;
 pub mod portal;
 pub mod proc;
@@ -41,6 +42,10 @@ pub mod windows;
 
 #[cfg(target_os = "linux")]
 pub mod atspi_dbus;
+#[cfg(target_os = "linux")]
+pub mod hypr_input;
+#[cfg(target_os = "linux")]
+pub mod overlay;
 #[cfg(target_os = "linux")]
 pub mod portal_dbus;
 #[cfg(all(target_os = "linux", feature = "pipewire"))]
@@ -156,6 +161,11 @@ mod linux {
     use crate::proc::ProcProbe;
     use crate::target::{self, Candidate};
 
+    fn overlay_backend() -> Option<Box<dyn freefall_client_core::backend::Overlay>> {
+        crate::overlay::LinuxOverlay::locate()
+            .map(|p| Box::new(crate::overlay::LinuxOverlay::new(p)) as Box<dyn freefall_client_core::backend::Overlay>)
+    }
+
     fn atspi_candidates(src: &mut atspi_dbus::DbusSource, probe: &ProcProbe) -> Vec<Candidate> {
         src.app_names()
             .into_iter()
@@ -209,6 +219,8 @@ mod linux {
                         ax: ax_backend(atspi),
                         input,
                         probe: Box::new(ProcProbe),
+                        overlay: overlay_backend(),
+                        launcher: Box::new(open::LinuxLauncher),
                     },
                     target,
                     monitor,
@@ -219,16 +231,21 @@ mod linux {
                     (Some(name), Some(a)) => Some(target::resolve(name, &target::merge(atspi_candidates(a, &probe)))?),
                     _ => None,
                 };
-                let mut session = portal_dbus::Portal::connect()?.start(target.is_some(), mode == Mode::Drive)?;
+                let use_hypr = mode == Mode::Drive && crate::hypr_input::available();
+                let mut session =
+                    portal_dbus::Portal::connect()?.start(target.is_some(), mode == Mode::Drive && !use_hypr)?;
                 let frames = frame_source(session.fd.take().ok_or("no PipeWire remote")?, session.stream.node)?;
                 let session = std::rc::Rc::new(session);
                 let capture = portal_dbus::PortalCapture::new(session.clone(), frames, target);
                 let input: Box<dyn Input> = if mode == Mode::Drive {
-                    Box::new(portal_dbus::RemoteInput::new(session))
+                    if use_hypr {
+                        Box::new(crate::hypr_input::HyprInput::new()?)
+                    } else {
+                        Box::new(portal_dbus::RemoteInput::new(session))
+                    }
                 } else {
                     Box::new(input::ElementsOnly)
                 };
-                // No bound stop shortcut means no monitor: acting modes are refused.
                 let monitor = portal_dbus::start_shortcut_monitor(tx).ok().map(|_| monitor);
                 Ok(Real {
                     backends: Backends {
@@ -236,6 +253,8 @@ mod linux {
                         ax: ax_backend(atspi),
                         input,
                         probe: Box::new(ProcProbe),
+                        overlay: overlay_backend(),
+                        launcher: Box::new(open::LinuxLauncher),
                     },
                     target,
                     monitor,
