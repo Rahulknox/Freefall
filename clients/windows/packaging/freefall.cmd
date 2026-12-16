@@ -2,12 +2,14 @@
 rem Freefall (the Start menu entry): start the bundled brain in its own window
 rem unless one already answers, then ask for tasks and run each one with the
 rem Windows client in its default mode, dry-run: nothing is clicked or typed.
-rem No program of its own: cmd.exe runs this, and the brain runs through
-rem freefall-brain.cmd (python.exe -I -B).
+rem No program of its own: cmd.exe runs this, and the bundled Python
+rem (python.exe -I -B) runs the brain and the prompt loop (avoiding cmd.exe's
+rem 1023-character set /p console limit, public #1292).
 setlocal EnableExtensions DisableDelayedExpansion
 title Freefall
 set "HERE=%~dp0"
 set "CLIENT=%HERE%bin\freefall-windows.exe"
+set "PYTHON=%HERE%brain\python\python.exe"
 
 echo Windows preview: Freefall plans each task and shows what it would do.
 echo It does not click or type yet.
@@ -34,15 +36,5 @@ echo Freefall is ready. Esc twice stops a task.
 echo The brain keeps running in its own window; close that window to stop it.
 echo.
 
-:ask
-set "TASK="
-set /p "TASK=What should Freefall do? "
-if not defined TASK goto ask
-rem Delayed expansion keeps & | < > ^ in the task as text; quotes are dropped
-rem so the task stays one argument.
-setlocal EnableDelayedExpansion
-set "TASK=!TASK:"=!"
-"!CLIENT!" --text "!TASK!"
-endlocal
-echo.
-goto ask
+"%PYTHON%" -I -B -X utf8 -m freefall.windows_launcher "%CLIENT%"
+exit /b %errorlevel%
