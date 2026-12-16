@@ -19,5 +19,17 @@ pub const WINDOWS_DENY_TEXT: &str = r#"(?:^|[;&|({'\r\n"]|(?:(?:\b(?:cmd|powersh
           | vssadmin(?:\.exe)?\s+delete\b
           | wmic(?:\.exe)?\s++shadowcopy\b[^;&|\r\n]*?\bdelete\b
           | (?:powershell|pwsh)(?:\.exe)?\s+(?:-\w+\s+)*-e(?:nc(?:odedcommand)?)?\s
+          | mshta(?:\.exe)?(?=[\s/;"']|$)
+          | (?:msiexec|regsvr32|rundll32|certutil|bitsadmin)(?:\.exe)?\s[^;&|\r\n]*?(?:https?|ftp)://
+          | certutil(?:\.exe)?\s[^;&|\r\n]*?[-/](?:urlcache|verifyctl)\b
+          | bitsadmin(?:\.exe)?\s[^;&|\r\n]*?/(?:transfer|addfile)\b
+          | (?:set|add)-mppreference\b[^;&|\r\n]*?
+            -(?:disable\w*+(?!\s*+:?\s*+\$?(?:false|0)\b)|exclusion\w*)
+          | netsh(?:\.exe)?\s+(?:advfirewall\s+set\s+(?:all|current|domain|private|public)profiles?\s+state\s+off|firewall\s+set\s+opmode\s+(?:mode=)?disable)
+          | set-netfirewallprofile\b[^;&|\r\n]*?-enabled\s*+:?\s*+\$?(?:false|0)\b
+          | wevtutil(?:\.exe)?\s+(?:cl|clear-log)\b
+          | clear-eventlog\b
+          | wbadmin(?:\.exe)?\s+delete\b
+          | wmic(?:\.exe)?(?:\s++/[^\s;&|]++)++\s++shadowcopy[ \t]++delete\b
         )
       | =\s*+(?:invoke-expression|iex)(?=[\s(])"#;
