@@ -8,8 +8,11 @@
 
 pub mod backend;
 pub mod fakes;
+pub mod floor;
+pub mod host;
 pub mod lines;
 pub mod media;
+pub mod offthread;
 pub mod plan;
 pub mod privacy;
 pub use freefall_protocol as protocol;
